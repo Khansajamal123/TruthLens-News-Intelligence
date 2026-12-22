@@ -1,0 +1,35 @@
+{
+  "experiment": "E1",
+  "model": "nb",
+  "model_name": "Naive Bayes",
+  "setting": "headline",
+  "accuracy": 0.6428571428571429,
+  "macro_f1": 0.6426545660805445,
+  "roc_auc": 0.7324263038548753,
+  "fake_precision": 0.65,
+  "fake_recall": 0.6190476190476191,
+  "fake_f1": 0.6341463414634146,
+  "real_precision": 0.6363636363636364,
+  "real_recall": 0.6666666666666666,
+  "real_f1": 0.6511627906976745,
+  "confusion_matrix": [
+    [
+      13,
+      8
+    ],
+    [
+      7,
+      14
+    ]
+  ],
+  "best_param": 0.01,
+  "val_macro_f1": 0.8023529411764705,
+  "tuning": {
+    "0.01": 0.8024,
+    "0.05": 0.8024,
+    "0.1": 0.8024,
+    "0.5": 0.8024,
+    "1.0": 0.8024
+  },
+  "train_size": 195
+}

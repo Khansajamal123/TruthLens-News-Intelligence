@@ -1,0 +1,23 @@
+{
+  "raw_rows": 350,
+  "raw_class_counts": {
+    "Fake": 179,
+    "Real": 171
+  },
+  "removed_empty": 21,
+  "removed_duplicates": 50,
+  "removed_too_short": 0,
+  "clean_rows": 279,
+  "clean_class_counts": {
+    "Real": 143,
+    "Fake": 136
+  },
+  "title_words_mean": 9.293906810035843,
+  "text_words_mean": 221.88172043010752,
+  "text_words_median": 217.0,
+  "split_sizes": {
+    "train": 195,
+    "val": 42,
+    "test": 42
+  }
+}
