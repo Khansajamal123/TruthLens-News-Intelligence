@@ -1,0 +1,24 @@
+# Core (TF-IDF experiments + data prep)
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.3
+nltk>=3.8
+matplotlib>=3.7
+
+# Transformer experiments (E7-E8) - Colab already has torch
+torch>=2.1
+transformers>=4.41
+datasets>=2.19
+accelerate>=0.30
+
+# Streamlit demo
+streamlit>=1.50
+plotly>=5.20
+joblib>=1.3
+
+# TruthLens API (SQLite by default; PostgreSQL when DATABASE_URL is configured)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+google-auth>=2.40

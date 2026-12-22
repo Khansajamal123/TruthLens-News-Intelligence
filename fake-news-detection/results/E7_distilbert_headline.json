@@ -1,0 +1,30 @@
+{
+  "experiment": "E7",
+  "model": "distilbert",
+  "model_name": "DistilBERT",
+  "setting": "headline",
+  "accuracy": 0.5,
+  "macro_f1": 0.3713471133285816,
+  "roc_auc": 0.8163265306122448,
+  "fake_precision": 0.5,
+  "fake_recall": 0.047619047619047616,
+  "fake_f1": 0.08695652173913043,
+  "real_precision": 0.5,
+  "real_recall": 0.9523809523809523,
+  "real_f1": 0.6557377049180327,
+  "confusion_matrix": [
+    [
+      1,
+      20
+    ],
+    [
+      1,
+      20
+    ]
+  ],
+  "val_macro_f1": 0.4457478005865103,
+  "epochs": 2,
+  "max_len": 32,
+  "train_size": 195,
+  "train_subset": "full training split"
+}
