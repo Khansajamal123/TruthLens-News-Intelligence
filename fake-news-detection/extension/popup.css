@@ -1,0 +1,27 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", sans-serif;
+  color: #e5eff9;
+  background: #081321;
+}
+
+* { box-sizing: border-box; }
+body { width: 320px; min-height: 320px; margin: 0; background: radial-gradient(ellipse at 80% 0, #173550 0, #081321 60%); }
+main { padding: 19px; }
+header { display: flex; align-items: center; gap: 10px; }
+.brand-mark { display: grid; width: 35px; height: 35px; place-items: center; color: #dff2ff; border-radius: 10px; background: linear-gradient(145deg, #3287ec, #25b4d7); font-size: 21px; }
+header strong, header small { display: block; }
+header strong { color: #f3f8fd; font-size: 15px; }
+header small { margin-top: 3px; color: #7e9ab4; font-size: 8px; font-weight: 700; letter-spacing: 1.25px; }
+.intro { margin: 17px 0; color: #91a6bc; font-size: 11px; line-height: 1.55; }
+button { width: 100%; min-height: 39px; color: white; border: 1px solid #3888e8; border-radius: 7px; background: linear-gradient(105deg, #2879e9, #328ef2); font-size: 11px; font-weight: 650; cursor: pointer; }
+button:disabled { cursor: wait; opacity: .6; }
+#status { min-height: 14px; margin: 10px 0; color: #f2c46e; font-size: 10px; line-height: 1.5; }
+#result { padding: 13px; border: 1px solid #29445e; border-radius: 9px; background: linear-gradient(145deg, #11253a, #0d1b2a); }
+.eyebrow { display: block; margin-bottom: 7px; color: #57b3ff; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+#prediction { display: block; color: #e4edf6; font-size: 13px; }
+.score { display: flex; justify-content: space-between; gap: 8px; margin-top: 13px; color: #99aec3; font-size: 9px; }
+.score b { color: #ebf4fc; font-size: 10px; }
+.caveat { margin: 12px 0 0; padding-top: 10px; color: #c7b889; border-top: 1px solid #26394d; font-size: 9px; line-height: 1.5; }
+.dashboard-link { display: block; margin-top: 14px; color: #79bcf2; font-size: 10px; text-align: center; text-decoration: none; }
+.dashboard-link:hover { color: #b6dfff; }
