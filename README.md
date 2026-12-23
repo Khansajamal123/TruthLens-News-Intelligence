@@ -124,7 +124,23 @@ running analysis. Accounts, private analysis history, CSV export, safe public-UR
 benchmark charts, and print-to-PDF reports are supported. Set `GOOGLE_FACT_CHECK_API_KEY` to enable the
 separate Google Fact Check Tools evidence panel. The default UI never invents evidence when this key is
 absent. Urdu analysis requires a model trained and evaluated for Urdu; English checkpoints are not applied
-to Urdu text. The optional OCR and browser extension are not included in this project build.
+to Urdu text.
+
+### Screenshot OCR
+
+In News Analysis, choose **Screenshot OCR**, select a PNG/JPEG/WebP image up to 8 MB, review and edit the
+recognized text, and then analyze it like any other article. OCR runs in the browser with Tesseract.js;
+the screenshot itself is not uploaded to the API. Tesseract downloads its language data the first time it is
+used. English OCR is the default; choose Urdu before selecting an image to use Urdu OCR. OCR language
+support does not mean the misinformation classifier supports that language.
+
+### Chrome extension
+
+Start the API and React app, then open `chrome://extensions`, enable **Developer mode**, choose **Load
+unpacked**, and select this project's `extension/` folder. On an article page, open the TruthLens extension
+and choose **Analyze this article**. It extracts up to 30,000 characters from the active tab and sends that
+text to the local API at `http://127.0.0.1:8000`; the extension uses the API's anonymous analysis mode.
+Only the extension's standard Chrome origin is allowed by the API CORS policy.
 
 ### Enable “Continue with Google”
 

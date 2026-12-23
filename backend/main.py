@@ -21,6 +21,7 @@ app = FastAPI(title="TruthLens API", version="1.0.0", description="Explainable n
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origin_regex=r"chrome-extension://[a-p]{32}",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

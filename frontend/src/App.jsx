@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, ArrowDownToLine, ArrowRight, BarChart3, Bookmark, Check, ChevronDown,
-  CircleHelp, Clock3, FileSearch, Globe2, LayoutDashboard, Link2, LoaderCircle,
-  LogIn, LogOut, Menu, Newspaper, Search, ShieldCheck, Sparkles, UserRound,
-  X,
+  CircleHelp, Clock3, FileImage, FileSearch, Globe2, LayoutDashboard, Link2,
+  LoaderCircle, LogIn, LogOut, Menu, Newspaper, Search, ShieldCheck, Sparkles,
+  Upload, UserRound, X,
 } from 'lucide-react'
 import { analyze, analyzeUrl, api, googleLogin, signIn, signUp } from './api'
 import './App.css'
@@ -331,7 +331,54 @@ function Analyzer({ models, busy, onAnalyze }) {
   const [inputMode, setInputMode] = useState('fulltext')
   const [language, setLanguage] = useState('auto')
   const [modelId, setModelId] = useState('')
+  const [imageName, setImageName] = useState('')
+  const [ocrBusy, setOcrBusy] = useState(false)
+  const [ocrProgress, setOcrProgress] = useState(0)
+  const [ocrError, setOcrError] = useState('')
   const remaining = Math.max(0, 30000 - content.length)
+
+  async function handleImageChange(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setOcrError('Choose an image file such as PNG, JPEG, or WebP.')
+      return
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setOcrError('Images must be 8 MB or smaller.')
+      return
+    }
+
+    setOcrError('')
+    setImageName(file.name)
+    setContent('')
+    setOcrBusy(true)
+    setOcrProgress(0)
+    let worker
+    try {
+      const ocrLanguage = language === 'ur' ? 'urd' : 'eng'
+      const { createWorker } = await import('tesseract.js')
+      worker = await createWorker(ocrLanguage, 1, {
+        logger: (message) => {
+          if (message.status === 'recognizing text') {
+            setOcrProgress(Math.round(message.progress * 100))
+          }
+        },
+      })
+      const result = await worker.recognize(file)
+      if (!result.data.text.trim()) {
+        throw new Error('No readable text was found. Try a clearer screenshot or paste the text instead.')
+      }
+      setContent(result.data.text.slice(0, 30000))
+      setInputMode('fulltext')
+    } catch (error) {
+      setOcrError(error.message || 'OCR could not read this image.')
+    } finally {
+      if (worker) await worker.terminate()
+      setOcrBusy(false)
+    }
+  }
 
   return (
     <>
@@ -341,6 +388,7 @@ function Analyzer({ models, busy, onAnalyze }) {
           <div className="source-tabs" role="tablist" aria-label="Content input type">
             <button className={source === 'text' ? 'selected' : ''} onClick={() => setSource('text')}><Newspaper size={16} /> Text analysis</button>
             <button className={source === 'url' ? 'selected' : ''} onClick={() => setSource('url')}><Link2 size={16} /> Article URL</button>
+            <button className={source === 'image' ? 'selected' : ''} onClick={() => setSource('image')}><FileImage size={16} /> Screenshot OCR</button>
           </div>
           {source === 'url' ? (
             <label className="field-label">Public article URL
@@ -349,10 +397,21 @@ function Analyzer({ models, busy, onAnalyze }) {
             </label>
           ) : (
             <>
+              {source === 'image' && (
+                <>
+                  <label className="image-upload">
+                    <input type="file" accept="image/*" onChange={handleImageChange} disabled={ocrBusy} />
+                    <span className="image-upload-icon">{ocrBusy ? <LoaderCircle className="spin" size={19} /> : <Upload size={19} />}</span>
+                    <strong>{ocrBusy ? `Reading screenshot… ${ocrProgress}%` : imageName || 'Choose a screenshot'}</strong>
+                    <small>{ocrBusy ? 'Text is being recognized locally in your browser' : 'PNG, JPEG, or WebP · up to 8 MB · OCR runs in your browser'}</small>
+                  </label>
+                  {ocrError && <p className="ocr-error" role="alert">{ocrError}</p>}
+                </>
+              )}
               <label className="field-label">Headline <span className="optional">Optional for full-article analysis</span>
                 <input value={headline} onChange={(event) => setHeadline(event.target.value)} maxLength={500} placeholder="Paste or type the headline" />
               </label>
-              <label className="field-label">Article or social post
+              <label className="field-label">{source === 'image' ? 'Recognized text (review and edit before analysis)' : 'Article or social post'}
                 <textarea value={content} onChange={(event) => setContent(event.target.value)} maxLength={30000} rows={10} placeholder="Paste the full article, claim, or social media post here…" />
                 <small className="counter">{content.length.toLocaleString()} / 30,000 characters · {remaining.toLocaleString()} remaining</small>
               </label>
@@ -380,10 +439,10 @@ function Analyzer({ models, busy, onAnalyze }) {
             </select>
           </label>
           <div className="analyze-actions">
-            <button className="button primary button-large" disabled={busy || (source === 'url' ? !url.trim() : inputMode === 'headline' ? !headline.trim() : !content.trim())} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId })}>
+            <button className="button primary button-large" disabled={busy || ocrBusy || (source === 'url' ? !url.trim() : inputMode === 'headline' ? !headline.trim() : !content.trim())} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId })}>
               {busy ? <LoaderCircle className="spin" size={17} /> : <Sparkles size={17} />}{busy ? 'Analyzing…' : 'Analyze content'}
             </button>
-            {source === 'text' && <button className="button secondary" disabled={busy || !headline.trim() || !content.trim()} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId }, true)}>Compare headline & article</button>}
+            {source !== 'url' && <button className="button secondary" disabled={busy || ocrBusy || !headline.trim() || !content.trim()} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId }, true)}>Compare headline & article</button>}
           </div>
           <p className="disclaimer"><ShieldCheck size={14} /> A prediction reflects learned patterns. It is not proof of truth or deception.</p>
         </section>
