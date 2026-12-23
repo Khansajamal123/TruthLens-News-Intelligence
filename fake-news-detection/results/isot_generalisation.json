@@ -1,0 +1,113 @@
+{
+  "stats": {
+    "isot_raw_rows": 850,
+    "isot_overlap_removed": 50,
+    "isot_rows_after": 800,
+    "isot_class_counts": {
+      "Real": 411,
+      "Fake": 389
+    }
+  },
+  "results": [
+    {
+      "model": "Naive Bayes",
+      "setting": "fulltext",
+      "welfake_macro_f1": 1.0,
+      "isot_macro_f1": 1.0,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "roc_auc": 1.0,
+      "fake_precision": 1.0,
+      "fake_recall": 1.0,
+      "fake_f1": 1.0,
+      "real_precision": 1.0,
+      "real_recall": 1.0,
+      "real_f1": 1.0,
+      "confusion_matrix": [
+        [
+          389,
+          0
+        ],
+        [
+          0,
+          411
+        ]
+      ]
+    },
+    {
+      "model": "Logistic Regression",
+      "setting": "headline",
+      "welfake_macro_f1": 0.7846153846153847,
+      "isot_macro_f1": 0.8102177625491147,
+      "accuracy": 0.81125,
+      "macro_f1": 0.8102177625491147,
+      "roc_auc": 0.906160283714559,
+      "fake_precision": 0.8380681818181818,
+      "fake_recall": 0.7583547557840618,
+      "fake_f1": 0.796221322537112,
+      "real_precision": 0.7901785714285714,
+      "real_recall": 0.8613138686131386,
+      "real_f1": 0.8242142025611175,
+      "confusion_matrix": [
+        [
+          295,
+          94
+        ],
+        [
+          57,
+          354
+        ]
+      ]
+    },
+    {
+      "model": "DistilBERT",
+      "setting": "headline",
+      "welfake_macro_f1": 0.3713471133285816,
+      "isot_macro_f1": 0.45537960633417196,
+      "accuracy": 0.56875,
+      "macro_f1": 0.45537960633417196,
+      "roc_auc": 0.7672552367728094,
+      "fake_precision": 0.9782608695652174,
+      "fake_recall": 0.11568123393316196,
+      "fake_f1": 0.20689655172413793,
+      "real_precision": 0.5437665782493368,
+      "real_recall": 0.9975669099756691,
+      "real_f1": 0.703862660944206,
+      "confusion_matrix": [
+        [
+          45,
+          344
+        ],
+        [
+          1,
+          410
+        ]
+      ]
+    },
+    {
+      "model": "DistilBERT",
+      "setting": "fulltext",
+      "welfake_macro_f1": 0.9282051282051282,
+      "isot_macro_f1": 0.912099503362194,
+      "accuracy": 0.9125,
+      "macro_f1": 0.912099503362194,
+      "roc_auc": 0.9821927832923648,
+      "fake_precision": 0.9467787114845938,
+      "fake_recall": 0.8688946015424165,
+      "fake_f1": 0.9061662198391421,
+      "real_precision": 0.8848758465011287,
+      "real_recall": 0.9537712895377128,
+      "real_f1": 0.9180327868852459,
+      "confusion_matrix": [
+        [
+          338,
+          51
+        ],
+        [
+          19,
+          392
+        ]
+      ]
+    }
+  ]
+}

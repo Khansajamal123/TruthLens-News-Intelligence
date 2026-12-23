@@ -5,3 +5,5 @@ E3,Logistic Regression,headline,0.7846,-0.2154
 E4,Logistic Regression,fulltext,1.0,0.0
 E5,Linear SVM,headline,0.7846,-0.2154
 E6,Linear SVM,fulltext,1.0,0.0
+E7,DistilBERT,headline,0.3713,-0.6287
+E8,DistilBERT,fulltext,0.9282,-0.0718

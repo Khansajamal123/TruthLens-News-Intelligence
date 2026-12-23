@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  color: #e8eff9;
+  background: #081321;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  font-size: 14px;
+  color-scheme: dark;
+  --bg: #081321;
+  --sidebar: #091625;
+  --panel: #101f31;
+  --panel-raised: #14263a;
+  --panel-subtle: #0c1928;
+  --line: #20344a;
+  --line-light: #2a405a;
+  --text: #e8eff9;
+  --muted: #8fa2b8;
+  --faint: #60738b;
+  --blue: #47a8ff;
+  --blue-strong: #287cf0;
+  --blue-wash: rgba(57, 153, 255, .13);
+  --green: #28c6a5;
+  --red: #f27b83;
+  --amber: #f4ba62;
+  --purple: #aa8bff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--bg); }
+button, input, textarea, select { font: inherit; }
+button { color: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+a { color: inherit; }
+::selection { color: #fff; background: rgba(71, 168, 255, .35); }
+#root { min-height: 100vh; }
+
+@media print {
+  :root { color-scheme: light; color: #111827; background: #fff; }
+  body { background: #fff; }
+  .sidebar, .topbar, .footer-note, .page-heading button, .limitation-panel button { display: none !important; }
+  .main-panel, .page-content { padding: 0 !important; background: #fff !important; }
+  .panel, .verdict-panel { break-inside: avoid; border: 1px solid #d1d5db !important; color: #111827 !important; background: #fff !important; box-shadow: none !important; }
+}

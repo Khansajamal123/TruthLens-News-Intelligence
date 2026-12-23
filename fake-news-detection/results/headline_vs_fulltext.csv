@@ -2,3 +2,4 @@ model_name,fulltext,headline,difference (full - headline)
 Naive Bayes,1.0,0.6427,0.3573
 Logistic Regression,1.0,0.7846,0.2154
 Linear SVM,1.0,0.7846,0.2154
+DistilBERT,0.9282,0.3713,0.5569

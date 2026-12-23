@@ -1,0 +1,7 @@
+experiment,model_name,setting,macro_f1,gain_vs_baseline
+E1,Naive Bayes,headline,0.6427,-0.3573
+E2,Naive Bayes,fulltext,1.0,0.0
+E3,Logistic Regression,headline,0.7846,-0.2154
+E4,Logistic Regression,fulltext,1.0,0.0
+E5,Linear SVM,headline,0.7846,-0.2154
+E6,Linear SVM,fulltext,1.0,0.0
