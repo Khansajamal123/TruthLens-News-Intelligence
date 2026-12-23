@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "TruthLens News Analyzer",
+  "version": "1.0.0",
+  "description": "Review model signals for the article open in your browser.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1:8000/*"],
+  "action": {
+    "default_title": "Analyze with TruthLens",
+    "default_popup": "popup.html"
+  }
+}

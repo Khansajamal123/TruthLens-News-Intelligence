@@ -1,0 +1,34 @@
+{
+  "experiment": "E3",
+  "model": "lr",
+  "model_name": "Logistic Regression",
+  "setting": "headline",
+  "accuracy": 0.7857142857142857,
+  "macro_f1": 0.7846153846153847,
+  "roc_auc": 0.8503401360544218,
+  "fake_precision": 0.8333333333333334,
+  "fake_recall": 0.7142857142857143,
+  "fake_f1": 0.7692307692307693,
+  "real_precision": 0.75,
+  "real_recall": 0.8571428571428571,
+  "real_f1": 0.8,
+  "confusion_matrix": [
+    [
+      15,
+      6
+    ],
+    [
+      3,
+      18
+    ]
+  ],
+  "best_param": 1.0,
+  "val_macro_f1": 0.8253119429590018,
+  "tuning": {
+    "0.1": 0.7103,
+    "1.0": 0.8253,
+    "5.0": 0.8253,
+    "10.0": 0.8024
+  },
+  "train_size": 195
+}

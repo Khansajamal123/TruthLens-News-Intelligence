@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TruthLens</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <div><strong>TruthLens</strong><small>NEWS INTELLIGENCE</small></div>
+      </header>
+      <p class="intro">Review model signals for the article in your current tab.</p>
+      <button id="analyze" type="button">Analyze this article</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="result" hidden>
+        <span class="eyebrow">MODEL ESTIMATE</span>
+        <strong id="prediction"></strong>
+        <div class="score"><span>Likely real-style probability</span><b id="probability"></b></div>
+        <p class="caveat">A writing-pattern signal, not proof of truth or a fact-check.</p>
+      </section>
+      <a class="dashboard-link" href="http://127.0.0.1:5173" target="_blank" rel="noreferrer">Open TruthLens workspace ↗</a>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
