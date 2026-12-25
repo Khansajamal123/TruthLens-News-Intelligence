@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import re
@@ -340,13 +341,33 @@ def dashboard(user: User | None = Depends(optional_user), db: Session = Depends(
     }
 
 
+def _read_performance_rows(path: Path):
+    numeric_columns = {
+        "accuracy",
+        "macro_f1",
+        "roc_auc",
+        "fake_precision",
+        "fake_recall",
+        "fake_f1",
+        "real_precision",
+        "real_recall",
+        "real_f1",
+    }
+    with path.open(encoding="utf-8-sig", newline="") as results_file:
+        rows = list(csv.DictReader(results_file))
+    for row in rows:
+        for column in numeric_columns:
+            value = row.get(column)
+            if value not in (None, ""):
+                row[column] = float(value)
+    return rows
+
+
 def _performance_rows():
     performance_path = ROOT / "results" / "results_table.csv"
-    performance = []
     if performance_path.exists():
-        import pandas as pd
-        performance = pd.read_csv(performance_path).to_dict(orient="records")
-    return performance
+        return _read_performance_rows(performance_path)
+    return []
 
 
 @app.get("/api/performance")
@@ -354,5 +375,4 @@ def performance():
     path = ROOT / "results" / "results_table.csv"
     if not path.exists():
         return {"items": [], "message": "No evaluation results yet. Train the models first."}
-    import pandas as pd
-    return {"items": pd.read_csv(path).to_dict(orient="records"), "message": ""}
+    return {"items": _read_performance_rows(path), "message": ""}

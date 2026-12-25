@@ -1,9 +1,11 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
-from backend.main import AnalysisRequest, app
+from backend.main import AnalysisRequest, _read_performance_rows, app
 from backend.security import hash_password, verify_password
 from backend.url_extract import fetch_article
 
@@ -27,6 +29,25 @@ class SecurityTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertTrue(verify_password("local-development-password", first))
         self.assertFalse(verify_password("wrong-password", first))
+
+
+class PerformanceResultsTests(unittest.TestCase):
+    def test_reads_numeric_metrics_from_csv_without_pandas(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "results.csv"
+            path.write_text(
+                "experiment,model_name,accuracy,macro_f1\n"
+                "E1,Naive Bayes,0.75,0.72\n",
+                encoding="utf-8",
+            )
+
+            rows = _read_performance_rows(path)
+
+        self.assertEqual(
+            rows,
+            [{"experiment": "E1", "model_name": "Naive Bayes", "accuracy": 0.75, "macro_f1": 0.72}],
+        )
+        self.assertIsInstance(rows[0]["accuracy"], float)
 
 
 class UrlSafetyTests(unittest.TestCase):
