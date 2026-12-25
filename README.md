@@ -156,6 +156,12 @@ The API keeps anonymous analyses in memory in the browser only; signed-in analys
 configured database. Use HTTPS, a strong `TRUTHLENS_SECRET_KEY`, and a production-grade deployment
 configuration before hosting outside a trusted local environment.
 
+For a Vercel API deployment, set the project Root Directory to the repository root. The root
+`pyproject.toml` selects `backend/main.py` explicitly because this repository contains nested copies of
+the backend. The React frontend in `frontend/` is a separate Vite app; deploy it separately and set
+`VITE_API_URL` to the deployed API URL. Add the frontend's production origin to the API's CORS
+`allow_origins` before using the two deployments together.
+
 ### Legacy Streamlit research demo
 
 ```bash
