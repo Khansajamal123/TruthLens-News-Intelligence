@@ -5,14 +5,11 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src import config as C                                  # noqa: E402
-from src.text_cleaning import heavy_clean, light_clean       # noqa: E402
 
 
 @dataclass
@@ -73,6 +70,8 @@ class TfidfModel:
         self.names = names
 
     def predict(self, raw_text: str, model_id: str, explain: bool = True) -> Prediction:
+        from src.text_cleaning import heavy_clean
+
         clean = heavy_clean(raw_text)
         proba_real = float(self.pipe.predict_proba([clean])[0, 1])
         feats = []
@@ -102,6 +101,8 @@ class BertModel:
             return self.torch.softmax(self.model(**enc).logits, -1)[:, 1].numpy()
 
     def predict(self, raw_text: str, model_id: str, explain: bool = True) -> Prediction:
+        from src.text_cleaning import light_clean
+
         text = light_clean(raw_text)
         p = float(self._proba([text])[0])
         word_scores = {}

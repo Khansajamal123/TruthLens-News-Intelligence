@@ -161,8 +161,9 @@ as two services on one domain, routing `/api/*` to the API and other paths to th
 uses `requirements-vercel.txt` to avoid installing the separate model-training stack. Configure
 `TRUTHLENS_SECRET_KEY` and a persistent PostgreSQL `DATABASE_URL` in Vercel before using accounts;
 SQLite under `/tmp` is only suitable for a temporary demo and loses data between instances. Model
-artifacts are excluded from Git, so upload trained models through a suitable private artifact store
-before expecting article analysis to work in production.
+artifacts are excluded from Git, and the scikit-learn inference stack exceeds Vercel's function-size
+limit. The Vercel deployment serves the UI and API infrastructure, but article classification needs a
+separate backend host with the trained models and ML dependencies.
 
 ### Legacy Streamlit research demo
 
