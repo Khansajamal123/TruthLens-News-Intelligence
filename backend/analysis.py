@@ -1,10 +1,10 @@
+import json
 import os
 import re
 import sys
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
-import json
 
 from fastapi import HTTPException
 
@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.predictor import available_models, load_model
+from backend.huggingface import MODEL_KEY, MODEL_LABEL, classify_news
 
 MODEL_CACHE = {}
 WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
@@ -31,6 +32,18 @@ TOPICS = {
     "International affairs": {"country", "international", "world", "war", "diplomatic", "border"},
 }
 KNOWN_DOMAINS = {"reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "factcheck.org", "fullfact.org"}
+
+
+def _available_models() -> dict:
+    models = available_models()
+    if os.getenv("HF_TOKEN", "").strip():
+        models[MODEL_KEY] = {
+            "kind": "hosted",
+            "setting": "fulltext",
+            "label": MODEL_LABEL,
+            "macro_f1": None,
+        }
+    return models
 
 
 def detect_language(text: str) -> str:
@@ -120,7 +133,7 @@ def available_model_list() -> list[dict]:
             "setting": info["setting"],
             "macro_f1": info.get("macro_f1"),
         }
-        for model_id, info in available_models().items()
+        for model_id, info in _available_models().items()
     ]
 
 
@@ -135,14 +148,14 @@ def analyze_text(
 ) -> dict:
     detected = detect_language(f"{headline} {content}")
     language = detected if language == "auto" else language
-    if language == "ur":
+    if detected == "ur":
         raise HTTPException(
             status_code=503,
             detail="Urdu was detected, but this workspace has no Urdu-trained misinformation model. "
                    "No English model was applied to Urdu text.",
         )
 
-    models = available_models()
+    models = _available_models()
     candidates = {
         model_id: info for model_id, info in models.items()
         if info["setting"] == setting
@@ -153,9 +166,15 @@ def analyze_text(
         model_id = requested_model
     else:
         if not candidates:
+            detail = (
+                "No model supports this input type. Set HF_TOKEN in Vercel to enable the hosted "
+                "English full-article model, or add a compatible trained model."
+                if not os.getenv("HF_TOKEN", "").strip()
+                else "No trained model is available for this input type."
+            )
             raise HTTPException(
                 status_code=503,
-                detail="No trained model is available for this input type. Add the dataset and train the project first.",
+                detail=detail,
             )
         model_id = max(
             candidates,
@@ -163,11 +182,32 @@ def analyze_text(
         )
 
     model_info = models[model_id]
-    if model_id not in MODEL_CACHE:
-        MODEL_CACHE[model_id] = load_model(model_info)
-    model = MODEL_CACHE[model_id]
     text_to_classify = headline if setting == "headline" else content
-    prediction = model.predict(text_to_classify, model_id)
+    if model_info["kind"] == "hosted":
+        hosted_prediction = classify_news(
+            headline,
+            text_to_classify,
+            os.getenv("HF_TOKEN", ""),
+        )
+        model_label = hosted_prediction["label"]
+        probability_real = hosted_prediction["probability_real"]
+        confidence = max(probability_real, 1 - probability_real)
+        word_scores = {}
+        explanations = []
+    else:
+        if model_id not in MODEL_CACHE:
+            MODEL_CACHE[model_id] = load_model(model_info)
+        model = MODEL_CACHE[model_id]
+        prediction = model.predict(text_to_classify, model_id)
+        model_label = prediction.label
+        probability_real = prediction.proba_real
+        confidence = prediction.confidence
+        word_scores = prediction.word_scores
+        explanations = [
+            {"term": term, "contribution": score}
+            for term, score in prediction.top_features
+        ]
+
     combined = f"{headline} {content}".strip()
     signals = _signals(combined, headline)
     domain = ""
@@ -177,17 +217,20 @@ def analyze_text(
         if domain.startswith("www."):
             domain = domain[4:]
     domain_status = "recognized_reference_domain" if domain in KNOWN_DOMAINS else "not_assessed"
+    limitation = (
+        "This third-party English classifier learned patterns from its training dataset and may be "
+        "wrong or biased. It does not verify facts."
+        if model_info["kind"] == "hosted"
+        else "This model identifies patterns learned from its training data. It does not determine truth."
+    )
     return {
-        "prediction": "Likely reliable style" if prediction.label == "Real" else "Potentially misleading style",
-        "model_label": prediction.label,
-        "probability_real": prediction.proba_real,
-        "confidence": prediction.confidence,
+        "prediction": "Likely reliable style" if model_label == "Real" else "Potentially misleading style",
+        "model_label": model_label,
+        "probability_real": probability_real,
+        "confidence": confidence,
         "model": {"id": model_id, "label": model_info["label"], "setting": setting},
-        "explanations": [
-            {"term": term, "contribution": score}
-            for term, score in prediction.top_features
-        ],
-        "word_scores": prediction.word_scores,
+        "explanations": explanations,
+        "word_scores": word_scores,
         "signals": signals,
         "language": {"code": language, "detected": detected},
         "source": {
@@ -198,5 +241,5 @@ def analyze_text(
         },
         "duplicate": _duplicate(content, headline, prior_analyses),
         "external_evidence": _fact_checks(combined),
-        "limitation": "This model identifies patterns learned from its training data. It does not determine truth.",
+        "limitation": limitation,
     }

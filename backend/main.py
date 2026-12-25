@@ -163,7 +163,14 @@ def health():
 
 @app.get("/api/models")
 def models():
-    return {"items": available_model_list()}
+    items = available_model_list()
+    message = ""
+    if not items and not os.getenv("HF_TOKEN", "").strip():
+        message = (
+            "No local model files are installed. Add a Hugging Face token with Inference Providers "
+            "permission as HF_TOKEN in Vercel to enable hosted English full-article analysis."
+        )
+    return {"items": items, "message": message}
 
 
 @app.get("/api/auth/google/config")

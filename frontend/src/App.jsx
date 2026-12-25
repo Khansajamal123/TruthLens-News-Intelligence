@@ -61,6 +61,7 @@ function App() {
   const [page, setPage] = useState('dashboard')
   const [dashboard, setDashboard] = useState(emptyDashboard)
   const [models, setModels] = useState([])
+  const [modelMessage, setModelMessage] = useState('')
   const [user, setUser] = useState(null)
   const [apiReady, setApiReady] = useState(true)
   const [notice, setNotice] = useState('')
@@ -75,6 +76,7 @@ function App() {
       const [summary, modelData] = await Promise.all([api('/api/dashboard'), api('/api/models')])
       setDashboard(summary)
       setModels(modelData.items || [])
+      setModelMessage(modelData.message || '')
       setApiReady(true)
     } catch (error) {
       setApiReady(false)
@@ -180,7 +182,7 @@ function App() {
   const activePage = () => {
     if (page === 'dashboard') return <Dashboard data={dashboard} setPage={setPage} />
     if (page === 'analyzer') {
-      return <Analyzer models={availableForMode} busy={busy} onAnalyze={handleAnalyze} />
+      return <Analyzer models={availableForMode} modelMessage={modelMessage} busy={busy} onAnalyze={handleAnalyze} />
     }
     if (page === 'results') {
       return <Results result={latest} comparison={compareResults} user={user} onSave={setSaved} setPage={setPage} />
@@ -323,7 +325,7 @@ function ActivityRow({ item }) {
   return <div className="activity-row"><span className={`status-mark ${flagged ? 'risk' : 'safe'}`}><Activity size={14} /></span><div className="activity-copy"><strong>{item.headline || item.content?.slice(0, 90) || 'Untitled analysis'}</strong><small>{time} · {item.model_id}</small></div><span className={`pill ${flagged ? 'pill-risk' : 'pill-safe'}`}>{flagged ? 'Review' : 'Likely reliable'}</span></div>
 }
 
-function Analyzer({ models, busy, onAnalyze }) {
+function Analyzer({ models, modelMessage, busy, onAnalyze }) {
   const [source, setSource] = useState('text')
   const [headline, setHeadline] = useState('')
   const [content, setContent] = useState('')
@@ -336,6 +338,14 @@ function Analyzer({ models, busy, onAnalyze }) {
   const [ocrProgress, setOcrProgress] = useState(0)
   const [ocrError, setOcrError] = useState('')
   const remaining = Math.max(0, 30000 - content.length)
+  const hasModelForMode = models.some((model) => model.setting === inputMode)
+  const canCompare = models.some((model) => model.setting === 'headline')
+    && models.some((model) => model.setting === 'fulltext')
+  const modelNotice = modelMessage || (!hasModelForMode
+    ? inputMode === 'headline'
+      ? 'No available model supports headline-only analysis. Choose Full article / post.'
+      : 'No available model supports full-article analysis with the current setup.'
+    : '')
 
   async function handleImageChange(event) {
     const file = event.target.files?.[0]
@@ -390,6 +400,7 @@ function Analyzer({ models, busy, onAnalyze }) {
             <button className={source === 'url' ? 'selected' : ''} onClick={() => setSource('url')}><Link2 size={16} /> Article URL</button>
             <button className={source === 'image' ? 'selected' : ''} onClick={() => setSource('image')}><FileImage size={16} /> Screenshot OCR</button>
           </div>
+          {modelNotice && <div className="feature-warning"><CircleHelp size={15} /><span>{modelNotice}</span></div>}
           {source === 'url' ? (
             <label className="field-label">Public article URL
               <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://news-site.com/article" type="url" maxLength={2000} />
@@ -439,23 +450,23 @@ function Analyzer({ models, busy, onAnalyze }) {
             </select>
           </label>
           <div className="analyze-actions">
-            <button className="button primary button-large" disabled={busy || ocrBusy || (source === 'url' ? !url.trim() : inputMode === 'headline' ? !headline.trim() : !content.trim())} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId })}>
+            <button className="button primary button-large" disabled={busy || ocrBusy || !hasModelForMode || (source === 'url' ? !url.trim() : inputMode === 'headline' ? !headline.trim() : !content.trim())} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId })}>
               {busy ? <LoaderCircle className="spin" size={17} /> : <Sparkles size={17} />}{busy ? 'Analyzing…' : 'Analyze content'}
             </button>
-            {source !== 'url' && <button className="button secondary" disabled={busy || ocrBusy || !headline.trim() || !content.trim()} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId }, true)}>Compare headline & article</button>}
+            {source !== 'url' && <button className="button secondary" disabled={busy || ocrBusy || !canCompare || !headline.trim() || !content.trim()} title={!canCompare ? 'Comparison requires models for both headline and full-article inputs.' : ''} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId }, true)}>Compare headline & article</button>}
           </div>
-          <p className="disclaimer"><ShieldCheck size={14} /> A prediction reflects learned patterns. It is not proof of truth or deception.</p>
+          <p className="disclaimer"><ShieldCheck size={14} /> When using the hosted model, article text is sent to Hugging Face for inference. Predictions reflect learned patterns, not proof of truth or deception.</p>
         </section>
         <aside className="panel analyzer-aside">
           <div className="aside-heading"><span className="aside-icon"><Sparkles size={17} /></span><div><h2>What you’ll get</h2><p>Transparent analysis, not a verdict</p></div></div>
           <ul className="feature-list">
             <li><Check size={15} /><span><b>Model estimate</b><small>Probability and the specific trained model used</small></span></li>
-            <li><Check size={15} /><span><b>Word-level signals</b><small>Terms that influenced the prediction</small></span></li>
+            <li><Check size={15} /><span><b>Word-level signals</b><small>Available only for models that provide term attribution</small></span></li>
             <li><Check size={15} /><span><b>Language indicators</b><small>Sentiment, clickbait, emotional tone and topic heuristics</small></span></li>
             <li><Check size={15} /><span><b>Evidence panel</b><small>External checks are shown separately when configured</small></span></li>
           </ul>
           <div className="feature-warning"><CircleHelp size={15} /><span>Urdu classification requires an Urdu-trained model. This workspace will not apply English checkpoints to Urdu.</span></div>
-          <div className="aside-count"><span>Trained checkpoints found</span><strong>{models.length}</strong></div>
+          <div className="aside-count"><span>Models available</span><strong>{models.length}</strong></div>
         </aside>
       </div>
     </>

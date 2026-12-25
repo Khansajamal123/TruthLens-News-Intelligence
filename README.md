@@ -160,10 +160,19 @@ For Vercel, import the repository root. `vercel.json` deploys the root React fro
 as two services on one domain, routing `/api/*` to the API and other paths to the frontend. The API
 uses `requirements-vercel.txt` to avoid installing the separate model-training stack. Configure
 `TRUTHLENS_SECRET_KEY` and a persistent PostgreSQL `DATABASE_URL` in Vercel before using accounts;
-SQLite under `/tmp` is only suitable for a temporary demo and loses data between instances. Model
-artifacts are excluded from Git, and the scikit-learn inference stack exceeds Vercel's function-size
-limit. The Vercel deployment serves the UI and API infrastructure, but article classification needs a
-separate backend host with the trained models and ML dependencies.
+SQLite under `/tmp` is only suitable for a temporary demo and loses data between instances.
+
+The hosted English full-article classifier uses Hugging Face Inference Providers and
+[`hamzab/roberta-fake-news-classification`](https://huggingface.co/hamzab/roberta-fake-news-classification)
+so Vercel does not need the large local ML stack. Create a fine-grained Hugging Face token with
+**Make calls to Inference Providers** permission, then add it as `HF_TOKEN` in the Vercel project's
+Production environment and redeploy. Never commit or share the token. Hosted inference is
+pay-as-you-go; submitted article text is sent to Hugging Face, and the model can be wrong or biased.
+It is a writing-pattern estimate, not fact verification, and does not support Urdu or headline-only
+analysis. A hosted model has no word-level attribution. The existing `tests/make_dummy_data.py`
+generator is only for pipeline smoke-tests; its random examples and scores must not be used as a
+real classifier or reported as research results. A dataset is not required to use the hosted
+pretrained model.
 
 ### Legacy Streamlit research demo
 
