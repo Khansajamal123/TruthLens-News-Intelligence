@@ -156,11 +156,13 @@ The API keeps anonymous analyses in memory in the browser only; signed-in analys
 configured database. Use HTTPS, a strong `TRUTHLENS_SECRET_KEY`, and a production-grade deployment
 configuration before hosting outside a trusted local environment.
 
-For a Vercel API deployment, set the project Root Directory to the repository root. The root
-`pyproject.toml` selects `backend/main.py` explicitly because this repository contains nested copies of
-the backend. The React frontend in `frontend/` is a separate Vite app; deploy it separately and set
-`VITE_API_URL` to the deployed API URL. Add the frontend's production origin to the API's CORS
-`allow_origins` before using the two deployments together.
+For Vercel, import the repository root. `vercel.json` deploys the root React frontend and FastAPI API
+as two services on one domain, routing `/api/*` to the API and other paths to the frontend. The API
+uses `requirements-vercel.txt` to avoid installing the separate model-training stack. Configure
+`TRUTHLENS_SECRET_KEY` and a persistent PostgreSQL `DATABASE_URL` in Vercel before using accounts;
+SQLite under `/tmp` is only suitable for a temporary demo and loses data between instances. Model
+artifacts are excluded from Git, so upload trained models through a suitable private artifact store
+before expecting article analysis to work in production.
 
 ### Legacy Streamlit research demo
 
