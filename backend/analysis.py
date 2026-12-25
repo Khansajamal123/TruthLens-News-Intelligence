@@ -1,23 +1,10 @@
-import json
-import os
 import re
-import sys
-from pathlib import Path
-from urllib.parse import urlencode
-from urllib.request import urlopen
 
 from fastapi import HTTPException
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from app.predictor import available_models, load_model
-from backend.huggingface import MODEL_KEY, MODEL_LABEL, classify_news
-
-MODEL_CACHE = {}
 WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
 URDU_RE = re.compile(r"[\u0600-\u06ff]")
+HEURISTIC_MODEL_ID = "free_heuristics"
 
 CLICKBAIT = {"shocking", "unbelievable", "secret", "exposed", "you won't believe", "must see"}
 EMOTIONAL = {"outrage", "terrifying", "disaster", "furious", "bombshell", "shocking", "destroy"}
@@ -32,19 +19,6 @@ TOPICS = {
     "International affairs": {"country", "international", "world", "war", "diplomatic", "border"},
 }
 KNOWN_DOMAINS = {"reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "factcheck.org", "fullfact.org"}
-
-
-def _available_models() -> dict:
-    models = available_models()
-    if os.getenv("HF_TOKEN", "").strip():
-        models[MODEL_KEY] = {
-            "kind": "hosted",
-            "setting": "fulltext",
-            "label": MODEL_LABEL,
-            "macro_f1": None,
-        }
-    return models
-
 
 def detect_language(text: str) -> str:
     return "ur" if URDU_RE.search(text) else "en"
@@ -71,38 +45,7 @@ def _signals(text: str, headline: str) -> dict:
             "score": round(overlap, 3) if overlap is not None else None,
             "note": "Lexical overlap only; this does not verify factual consistency.",
         },
-        "notice": "These language and topic indicators are lightweight heuristics, not trained classifiers.",
-    }
-
-
-def _fact_checks(text: str) -> dict:
-    api_key = os.getenv("GOOGLE_FACT_CHECK_API_KEY")
-    if not api_key:
-        return {
-            "status": "not_configured",
-            "items": [],
-            "message": "External fact-check search is not configured. This analysis is not a fact-check.",
-        }
-    query = " ".join(text.split())[:600]
-    endpoint = "https://factchecktools.googleapis.com/v1alpha1/claims:search?"
-    try:
-        with urlopen(endpoint + urlencode({"query": query, "key": api_key, "pageSize": 5}), timeout=6) as response:
-            data = json.loads(response.read(1_000_000))
-    except (OSError, ValueError, TimeoutError) as exc:
-        return {"status": "unavailable", "items": [], "message": f"Fact-check provider unavailable: {exc}"}
-    claims = data.get("claims", [])
-    return {
-        "status": "results" if claims else "no_matches",
-        "items": [
-            {
-                "claim": item.get("text", ""),
-                "publisher": item.get("claimant", ""),
-                "url": (item.get("claimReview") or [{}])[0].get("url", ""),
-                "rating": (item.get("claimReview") or [{}])[0].get("textualRating", ""),
-            }
-            for item in claims
-        ],
-        "message": "External fact-check search results; these are separate from the model prediction.",
+        "notice": "These keyword and language indicators are simple heuristics. They do not identify misinformation or determine truth.",
     }
 
 
@@ -125,16 +68,7 @@ def _duplicate(content: str, headline: str, previous: list[dict]) -> dict:
 
 
 def available_model_list() -> list[dict]:
-    return [
-        {
-            "id": model_id,
-            "label": info["label"],
-            "kind": info["kind"],
-            "setting": info["setting"],
-            "macro_f1": info.get("macro_f1"),
-        }
-        for model_id, info in _available_models().items()
-    ]
+    return []
 
 
 def analyze_text(
@@ -151,62 +85,13 @@ def analyze_text(
     if detected == "ur":
         raise HTTPException(
             status_code=503,
-            detail="Urdu was detected, but this workspace has no Urdu-trained misinformation model. "
-                   "No English model was applied to Urdu text.",
+            detail="The free keyword heuristics are English-only. Urdu text was not analyzed.",
         )
-
-    models = _available_models()
-    candidates = {
-        model_id: info for model_id, info in models.items()
-        if info["setting"] == setting
-    }
     if requested_model:
-        if requested_model not in candidates:
-            raise HTTPException(status_code=400, detail="Choose a trained model that supports this input type.")
-        model_id = requested_model
-    else:
-        if not candidates:
-            detail = (
-                "No model supports this input type. Set HF_TOKEN in Vercel to enable the hosted "
-                "English full-article model, or add a compatible trained model."
-                if not os.getenv("HF_TOKEN", "").strip()
-                else "No trained model is available for this input type."
-            )
-            raise HTTPException(
-                status_code=503,
-                detail=detail,
-            )
-        model_id = max(
-            candidates,
-            key=lambda key: candidates[key].get("macro_f1") if candidates[key].get("macro_f1") is not None else -1,
+        raise HTTPException(
+            status_code=400,
+            detail="Trained classifiers are disabled. This deployment provides free heuristic signals only.",
         )
-
-    model_info = models[model_id]
-    text_to_classify = headline if setting == "headline" else content
-    if model_info["kind"] == "hosted":
-        hosted_prediction = classify_news(
-            headline,
-            text_to_classify,
-            os.getenv("HF_TOKEN", ""),
-        )
-        model_label = hosted_prediction["label"]
-        probability_real = hosted_prediction["probability_real"]
-        confidence = max(probability_real, 1 - probability_real)
-        word_scores = {}
-        explanations = []
-    else:
-        if model_id not in MODEL_CACHE:
-            MODEL_CACHE[model_id] = load_model(model_info)
-        model = MODEL_CACHE[model_id]
-        prediction = model.predict(text_to_classify, model_id)
-        model_label = prediction.label
-        probability_real = prediction.proba_real
-        confidence = prediction.confidence
-        word_scores = prediction.word_scores
-        explanations = [
-            {"term": term, "contribution": score}
-            for term, score in prediction.top_features
-        ]
 
     combined = f"{headline} {content}".strip()
     signals = _signals(combined, headline)
@@ -217,20 +102,19 @@ def analyze_text(
         if domain.startswith("www."):
             domain = domain[4:]
     domain_status = "recognized_reference_domain" if domain in KNOWN_DOMAINS else "not_assessed"
-    limitation = (
-        "This third-party English classifier learned patterns from its training dataset and may be "
-        "wrong or biased. It does not verify facts."
-        if model_info["kind"] == "hosted"
-        else "This model identifies patterns learned from its training data. It does not determine truth."
-    )
     return {
-        "prediction": "Likely reliable style" if model_label == "Real" else "Potentially misleading style",
-        "model_label": model_label,
-        "probability_real": probability_real,
-        "confidence": confidence,
-        "model": {"id": model_id, "label": model_info["label"], "setting": setting},
-        "explanations": explanations,
-        "word_scores": word_scores,
+        "prediction": "Heuristic signals only",
+        "model_label": None,
+        "probability_real": None,
+        "confidence": None,
+        "model": {
+            "id": HEURISTIC_MODEL_ID,
+            "label": "Free heuristic signals · no classifier",
+            "setting": setting,
+            "kind": "heuristic",
+        },
+        "explanations": [],
+        "word_scores": {},
         "signals": signals,
         "language": {"code": language, "detected": detected},
         "source": {
@@ -240,6 +124,13 @@ def analyze_text(
             "note": "A domain label is not an endorsement or verification of article claims.",
         },
         "duplicate": _duplicate(content, headline, prior_analyses),
-        "external_evidence": _fact_checks(combined),
-        "limitation": limitation,
+        "external_evidence": {
+            "status": "disabled",
+            "items": [],
+            "message": "External fact-check searches are disabled in free mode. No claim verification was performed.",
+        },
+        "limitation": (
+            "Free heuristic mode uses simple English word lists and text patterns only. It does not "
+            "classify stories as true or false, verify facts, or contact a paid inference provider."
+        ),
     }

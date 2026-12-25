@@ -163,14 +163,14 @@ def health():
 
 @app.get("/api/models")
 def models():
-    items = available_model_list()
-    message = ""
-    if not items and not os.getenv("HF_TOKEN", "").strip():
-        message = (
-            "No local model files are installed. Add a Hugging Face token with Inference Providers "
-            "permission as HF_TOKEN in Vercel to enable hosted English full-article analysis."
-        )
-    return {"items": items, "message": message}
+    return {
+        "items": available_model_list(),
+        "mode": "heuristics",
+        "message": (
+            "Free heuristic mode is active. It uses simple English text signals only; "
+            "it does not classify news as true or false or call a paid inference provider."
+        ),
+    }
 
 
 @app.get("/api/auth/google/config")
@@ -335,12 +335,14 @@ def dashboard(user: User | None = Depends(optional_user), db: Session = Depends(
         }
     query = db.query(Analysis).filter(Analysis.user_id == user.id)
     total = query.count()
-    flagged = query.filter(Analysis.probability_real < 0.5).count()
+    classifier_results = query.filter(Analysis.probability_real.isnot(None))
+    flagged = classifier_results.filter(Analysis.probability_real < 0.5).count()
+    likely_reliable = classifier_results.filter(Analysis.probability_real >= 0.5).count()
     recent = query.order_by(Analysis.created_at.desc()).limit(6).all()
     return {
         "total_analyzed": total,
         "potentially_misleading": flagged,
-        "likely_reliable_style": total - flagged,
+        "likely_reliable_style": likely_reliable,
         "recent": [_analysis_view(row) for row in recent],
         "performance": _performance_rows(),
         "models_available": available_model_list(),

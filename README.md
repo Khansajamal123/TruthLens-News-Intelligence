@@ -119,12 +119,11 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL (normally `http://localhost:5173`). Add trained model artifacts to `models/` before
-running analysis. Accounts, private analysis history, CSV export, safe public-URL extraction, interactive
-benchmark charts, and print-to-PDF reports are supported. Set `GOOGLE_FACT_CHECK_API_KEY` to enable the
-separate Google Fact Check Tools evidence panel. The default UI never invents evidence when this key is
-absent. Urdu analysis requires a model trained and evaluated for Urdu; English checkpoints are not applied
-to Urdu text.
+Open the Vite URL (normally `http://localhost:5173`). The web analyzer uses free English text heuristics
+and does not make true/fake classifications, call inference providers, or search external fact-check
+services. Accounts, private analysis history, CSV export, safe public-URL extraction, interactive
+benchmark charts, and print-to-PDF reports are supported. Urdu text is not analyzed by the English-only
+heuristics.
 
 ### Screenshot OCR
 
@@ -162,17 +161,13 @@ uses `requirements-vercel.txt` to avoid installing the separate model-training s
 `TRUTHLENS_SECRET_KEY` and a persistent PostgreSQL `DATABASE_URL` in Vercel before using accounts;
 SQLite under `/tmp` is only suitable for a temporary demo and loses data between instances.
 
-The hosted English full-article classifier uses Hugging Face Inference Providers and
-[`hamzab/roberta-fake-news-classification`](https://huggingface.co/hamzab/roberta-fake-news-classification)
-so Vercel does not need the large local ML stack. Create a fine-grained Hugging Face token with
-**Make calls to Inference Providers** permission, then add it as `HF_TOKEN` in the Vercel project's
-Production environment and redeploy. Never commit or share the token. Hosted inference is
-pay-as-you-go; submitted article text is sent to Hugging Face, and the model can be wrong or biased.
-It is a writing-pattern estimate, not fact verification, and does not support Urdu or headline-only
-analysis. A hosted model has no word-level attribution. The existing `tests/make_dummy_data.py`
-generator is only for pipeline smoke-tests; its random examples and scores must not be used as a
-real classifier or reported as research results. A dataset is not required to use the hosted
-pretrained model.
+The deployed analyzer uses **free heuristic mode**: it reports simple English sentiment, sensational
+wording, topic-keyword, and headline-overlap indicators. It does not produce real/fake labels or
+probabilities, call Hugging Face or another inference provider, or search external fact-check services.
+Article text is not sent to those providers. `HF_TOKEN` is not required. Adding any trained classifier
+or inference provider requires a separate code change and may incur charges. The existing
+`tests/make_dummy_data.py` generator is only for pipeline smoke-tests; its random examples and scores
+must not be used as a real classifier or reported as research results.
 
 ### Legacy Streamlit research demo
 

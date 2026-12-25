@@ -61,6 +61,7 @@ function App() {
   const [page, setPage] = useState('dashboard')
   const [dashboard, setDashboard] = useState(emptyDashboard)
   const [models, setModels] = useState([])
+  const [analysisMode, setAnalysisMode] = useState('heuristics')
   const [modelMessage, setModelMessage] = useState('')
   const [user, setUser] = useState(null)
   const [apiReady, setApiReady] = useState(true)
@@ -76,6 +77,7 @@ function App() {
       const [summary, modelData] = await Promise.all([api('/api/dashboard'), api('/api/models')])
       setDashboard(summary)
       setModels(modelData.items || [])
+      setAnalysisMode(modelData.mode || 'heuristics')
       setModelMessage(modelData.message || '')
       setApiReady(true)
     } catch (error) {
@@ -182,7 +184,7 @@ function App() {
   const activePage = () => {
     if (page === 'dashboard') return <Dashboard data={dashboard} setPage={setPage} />
     if (page === 'analyzer') {
-      return <Analyzer models={availableForMode} modelMessage={modelMessage} busy={busy} onAnalyze={handleAnalyze} />
+      return <Analyzer models={availableForMode} analysisMode={analysisMode} modelMessage={modelMessage} busy={busy} onAnalyze={handleAnalyze} />
     }
     if (page === 'results') {
       return <Results result={latest} comparison={compareResults} user={user} onSave={setSaved} setPage={setPage} />
@@ -281,12 +283,12 @@ function Dashboard({ data, setPage }) {
 
   return (
     <>
-      <PageHeading eyebrow="OVERVIEW" title="Good to see you." description="A clear view of your analysis activity and model research." action={<button className="button primary" onClick={() => setPage('analyzer')}><Sparkles size={16} /> New analysis</button>} />
+      <PageHeading eyebrow="OVERVIEW" title="Good to see you." description="A clear view of your activity and free language indicators—no paid classifier." action={<button className="button primary" onClick={() => setPage('analyzer')}><Sparkles size={16} /> New analysis</button>} />
       <section className="metric-grid">
         <MetricCard label="Articles analyzed" value={data.total_analyzed} hint="In your workspace" icon={FileSearch} tone="blue" />
-        <MetricCard label="Potential risk signals" value={data.potentially_misleading} hint="Model pattern matches" icon={Activity} tone="red" />
-        <MetricCard label="Reliable-style predictions" value={data.likely_reliable_style} hint="Not a factual verification" icon={ShieldCheck} tone="green" />
-        <MetricCard label="Models available" value={data.models_available?.length || 0} hint="Trained checkpoints found" icon={BarChart3} tone="purple" />
+        <MetricCard label="Potential risk signals" value={data.potentially_misleading} hint="Past classifier results only" icon={Activity} tone="red" />
+        <MetricCard label="Reliable-style predictions" value={data.likely_reliable_style} hint="Past classifier results only" icon={ShieldCheck} tone="green" />
+        <MetricCard label="Analysis mode" value="Free signals" hint="No paid inference provider" icon={BarChart3} tone="purple" />
       </section>
       <section className="dashboard-grid">
         <div className="panel chart-panel">
@@ -304,7 +306,7 @@ function Dashboard({ data, setPage }) {
       </section>
       <section className="callout-row">
         <div className="callout-icon"><Globe2 size={20} /></div>
-        <div><strong>Built for careful reading</strong><p>Compare headline and article signals, inspect influential words, and review external evidence separately.</p></div>
+        <div><strong>Built for careful reading</strong><p>Review language patterns and consult original sources. These free indicators do not verify facts.</p></div>
         <button className="button secondary" onClick={() => setPage('analyzer')}>Analyze content <ArrowRight size={15} /></button>
       </section>
     </>
@@ -321,11 +323,12 @@ function EmptyState({ icon: Icon, title, text }) {
 
 function ActivityRow({ item }) {
   const time = new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  const flagged = item.probability_real < 0.5
-  return <div className="activity-row"><span className={`status-mark ${flagged ? 'risk' : 'safe'}`}><Activity size={14} /></span><div className="activity-copy"><strong>{item.headline || item.content?.slice(0, 90) || 'Untitled analysis'}</strong><small>{time} · {item.model_id}</small></div><span className={`pill ${flagged ? 'pill-risk' : 'pill-safe'}`}>{flagged ? 'Review' : 'Likely reliable'}</span></div>
+  const hasClassifierPrediction = item.probability_real !== null && item.probability_real !== undefined
+  const flagged = hasClassifierPrediction && item.probability_real < 0.5
+  return <div className="activity-row"><span className={`status-mark ${hasClassifierPrediction ? flagged ? 'risk' : 'safe' : 'neutral'}`}><Activity size={14} /></span><div className="activity-copy"><strong>{item.headline || item.content?.slice(0, 90) || 'Untitled analysis'}</strong><small>{time} · {hasClassifierPrediction ? item.model_id : 'Free heuristic signals'}</small></div><span className={`pill ${hasClassifierPrediction ? flagged ? 'pill-risk' : 'pill-safe' : 'pill-neutral'}`}>{hasClassifierPrediction ? flagged ? 'Review' : 'Classifier result' : 'Heuristics'}</span></div>
 }
 
-function Analyzer({ models, modelMessage, busy, onAnalyze }) {
+function Analyzer({ models, analysisMode, modelMessage, busy, onAnalyze }) {
   const [source, setSource] = useState('text')
   const [headline, setHeadline] = useState('')
   const [content, setContent] = useState('')
@@ -338,10 +341,11 @@ function Analyzer({ models, modelMessage, busy, onAnalyze }) {
   const [ocrProgress, setOcrProgress] = useState(0)
   const [ocrError, setOcrError] = useState('')
   const remaining = Math.max(0, 30000 - content.length)
+  const heuristicsOnly = analysisMode === 'heuristics'
   const hasModelForMode = models.some((model) => model.setting === inputMode)
-  const canCompare = models.some((model) => model.setting === 'headline')
+  const canCompare = !heuristicsOnly && models.some((model) => model.setting === 'headline')
     && models.some((model) => model.setting === 'fulltext')
-  const modelNotice = modelMessage || (!hasModelForMode
+  const modelNotice = modelMessage || (!heuristicsOnly && !hasModelForMode
     ? inputMode === 'headline'
       ? 'No available model supports headline-only analysis. Choose Full article / post.'
       : 'No available model supports full-article analysis with the current setup.'
@@ -392,7 +396,7 @@ function Analyzer({ models, modelMessage, busy, onAnalyze }) {
 
   return (
     <>
-      <PageHeading eyebrow="NEWS INTELLIGENCE" title="Analyze a story" description="Paste an article, headline, or post. We’ll show model signals, influential terms, and what still needs human verification." />
+      <PageHeading eyebrow="NEWS INTELLIGENCE" title="Analyze a story" description={heuristicsOnly ? 'Review free language indicators. They do not determine whether a story is true or false.' : 'Paste an article, headline, or post. We’ll show model signals, influential terms, and what still needs human verification.'} />
       <div className="analyzer-layout">
         <section className="panel analyzer-panel">
           <div className="source-tabs" role="tablist" aria-label="Content input type">
@@ -429,44 +433,46 @@ function Analyzer({ models, modelMessage, busy, onAnalyze }) {
             </>
           )}
           <div className="options-grid">
-            <label className="field-label">Input for model
+            {!heuristicsOnly && <label className="field-label">Input for model
               <select value={inputMode} onChange={(event) => setInputMode(event.target.value)}>
                 <option value="headline">Headline only</option>
                 <option value="fulltext">Full article / post</option>
               </select>
-            </label>
+            </label>}
             <label className="field-label">Language
               <select value={language} onChange={(event) => setLanguage(event.target.value)}>
                 <option value="auto">Auto-detect</option>
                 <option value="en">English</option>
-                <option value="ur">Urdu (checkpoint required)</option>
+                <option value="ur" disabled={heuristicsOnly}>Urdu (English heuristics unavailable)</option>
               </select>
             </label>
           </div>
-          <label className="field-label">Research model
+          {!heuristicsOnly && <label className="field-label">Research model
             <select value={modelId} onChange={(event) => setModelId(event.target.value)}>
               <option value="">Best available for this input</option>
               {models.filter((model) => model.setting === inputMode).map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
             </select>
-          </label>
+          </label>}
           <div className="analyze-actions">
-            <button className="button primary button-large" disabled={busy || ocrBusy || !hasModelForMode || (source === 'url' ? !url.trim() : inputMode === 'headline' ? !headline.trim() : !content.trim())} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId })}>
+            <button className="button primary button-large" disabled={busy || ocrBusy || (!heuristicsOnly && !hasModelForMode) || (source === 'url' ? !url.trim() : !headline.trim() && !content.trim())} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId })}>
               {busy ? <LoaderCircle className="spin" size={17} /> : <Sparkles size={17} />}{busy ? 'Analyzing…' : 'Analyze content'}
             </button>
-            {source !== 'url' && <button className="button secondary" disabled={busy || ocrBusy || !canCompare || !headline.trim() || !content.trim()} title={!canCompare ? 'Comparison requires models for both headline and full-article inputs.' : ''} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId }, true)}>Compare headline & article</button>}
+            {source !== 'url' && <button className="button secondary" disabled={busy || ocrBusy || !canCompare || !headline.trim() || !content.trim()} title={!canCompare ? 'Comparison requires trained classifiers for both headline and full-article inputs.' : ''} onClick={() => onAnalyze({ source, url, headline, content, inputMode, language, modelId }, true)}>Compare headline & article</button>}
           </div>
-          <p className="disclaimer"><ShieldCheck size={14} /> When using the hosted model, article text is sent to Hugging Face for inference. Predictions reflect learned patterns, not proof of truth or deception.</p>
+          <p className="disclaimer"><ShieldCheck size={14} />{heuristicsOnly ? 'This deployment uses simple text heuristics only. It does not call Hugging Face or another inference provider, and it does not produce a true/false verdict.' : 'Predictions reflect learned patterns, not proof of truth or deception.'}</p>
         </section>
         <aside className="panel analyzer-aside">
           <div className="aside-heading"><span className="aside-icon"><Sparkles size={17} /></span><div><h2>What you’ll get</h2><p>Transparent analysis, not a verdict</p></div></div>
           <ul className="feature-list">
-            <li><Check size={15} /><span><b>Model estimate</b><small>Probability and the specific trained model used</small></span></li>
-            <li><Check size={15} /><span><b>Word-level signals</b><small>Available only for models that provide term attribution</small></span></li>
+            {heuristicsOnly
+              ? <li><Check size={15} /><span><b>Free language indicators</b><small>Sentiment, sensational wording, topic keywords, and headline overlap</small></span></li>
+              : <li><Check size={15} /><span><b>Model estimate</b><small>Probability and the specific trained model used</small></span></li>}
+            {!heuristicsOnly && <li><Check size={15} /><span><b>Word-level signals</b><small>Available only for models that provide term attribution</small></span></li>}
             <li><Check size={15} /><span><b>Language indicators</b><small>Sentiment, clickbait, emotional tone and topic heuristics</small></span></li>
-            <li><Check size={15} /><span><b>Evidence panel</b><small>External checks are shown separately when configured</small></span></li>
+            <li><Check size={15} /><span><b>Original-source reminder</b><small>External fact-check services are not used in free mode</small></span></li>
           </ul>
-          <div className="feature-warning"><CircleHelp size={15} /><span>Urdu classification requires an Urdu-trained model. This workspace will not apply English checkpoints to Urdu.</span></div>
-          <div className="aside-count"><span>Models available</span><strong>{models.length}</strong></div>
+          <div className="feature-warning"><CircleHelp size={15} /><span>{heuristicsOnly ? 'English-only keyword lists are used. Urdu text is not analyzed.' : 'Urdu classification requires an Urdu-trained model. This workspace will not apply English checkpoints to Urdu.'}</span></div>
+          <div className="aside-count"><span>{heuristicsOnly ? 'Analysis mode' : 'Models available'}</span><strong>{heuristicsOnly ? 'Free signals' : models.length}</strong></div>
         </aside>
       </div>
     </>
@@ -475,11 +481,13 @@ function Analyzer({ models, modelMessage, busy, onAnalyze }) {
 
 function Results({ result, comparison, user, onSave, setPage }) {
   if (!result) {
-    return <><PageHeading eyebrow="ANALYSIS" title="Analysis results" description="Run an analysis to see model signals and evidence." /><EmptyState icon={FileSearch} title="No analysis selected" text="Submit a story to review its result." /><button className="button primary" onClick={() => setPage('analyzer')}>Start analysis</button></>
+    return <><PageHeading eyebrow="ANALYSIS" title="Analysis results" description="Run an analysis to review language signals and evidence." /><EmptyState icon={FileSearch} title="No analysis selected" text="Submit a story to review its result." /><button className="button primary" onClick={() => setPage('analyzer')}>Start analysis</button></>
   }
   const finding = result.findings || result
-  const probability = Number(result.probability_real ?? finding.probability_real ?? 0)
-  const flagged = probability < 0.5
+  const probabilityValue = result.probability_real ?? finding.probability_real
+  const hasClassifierPrediction = probabilityValue !== null && probabilityValue !== undefined && Number.isFinite(Number(probabilityValue))
+  const probability = hasClassifierPrediction ? Number(probabilityValue) : null
+  const flagged = hasClassifierPrediction && probability < 0.5
   const evidence = finding.external_evidence || {}
   const source = finding.source || {}
   const signals = finding.signals || {}
@@ -494,26 +502,30 @@ function Results({ result, comparison, user, onSave, setPage }) {
   }] : []
   return (
     <>
-      <PageHeading eyebrow="ANALYSIS RESULTS" title="Story signals" description="Read the model output alongside its limitations and independent evidence." action={<button className="button secondary" onClick={() => window.print()}><ArrowDownToLine size={16} /> Save report as PDF</button>} />
-      {comparison && <section className="panel comparison-panel"><div className="panel-heading"><div><h2>Headline vs. full article</h2><p>Two separate model runs; lexical overlap does not establish accuracy.</p></div></div><div className="compare-grid">{[['Headline', comparison.headline], ['Full article', comparison.fulltext]].map(([label, item]) => <div className="compare-card" key={label}><span>{label}</span><strong className={item.probability_real < 0.5 ? 'text-risk' : 'text-safe'}>{item.findings?.prediction || item.prediction}</strong><small>P(likely real style): {formatPercent(item.probability_real)}</small></div>)}</div></section>}
+      <PageHeading eyebrow="ANALYSIS RESULTS" title="Story signals" description={hasClassifierPrediction ? 'Read the model output alongside its limitations and independent evidence.' : 'Review simple language indicators; they do not determine whether the story is true or false.'} action={<button className="button secondary" onClick={() => window.print()}><ArrowDownToLine size={16} /> Save report as PDF</button>} />
+      {comparison && <section className="panel comparison-panel"><div className="panel-heading"><div><h2>Headline vs. full article</h2><p>Two separate model runs; lexical overlap does not establish accuracy.</p></div></div><div className="compare-grid">{[['Headline', comparison.headline], ['Full article', comparison.fulltext]].map(([label, item]) => <div className="compare-card" key={label}><span>{label}</span><strong className={item.probability_real == null ? '' : item.probability_real < 0.5 ? 'text-risk' : 'text-safe'}>{item.findings?.prediction || item.prediction}</strong><small>{item.probability_real == null ? 'No classifier verdict' : `P(likely real style): ${formatPercent(item.probability_real)}`}</small></div>)}</div></section>}
       <section className="result-grid">
-        <div className={`panel verdict-panel ${flagged ? 'verdict-risk' : 'verdict-safe'}`}>
-          <div className="verdict-top"><span className="verdict-ring">{flagged ? <Activity size={31} /> : <ShieldCheck size={31} />}</span><div><div className="eyebrow">MODEL ESTIMATE</div><h2>{finding.prediction || result.prediction}</h2><p>{finding.model?.label || result.model_id || 'Research model'}</p></div></div>
-          <div className="score-row"><span>Probability of real-style language</span><strong>{formatPercent(probability)}</strong></div>
-          <div className="score-track"><span style={{ width: `${Math.min(100, Math.max(0, probability * 100))}%` }} /></div>
-          <div className="score-ends"><span>Potentially misleading style</span><span>Likely reliable style</span></div>
-          <div className="warning-line"><CircleHelp size={15} /> This is a statistical writing-pattern score, not a fact-check.</div>
+        <div className={`panel verdict-panel ${hasClassifierPrediction ? flagged ? 'verdict-risk' : 'verdict-safe' : 'verdict-neutral'}`}>
+          <div className="verdict-top"><span className="verdict-ring">{hasClassifierPrediction ? flagged ? <Activity size={31} /> : <ShieldCheck size={31} /> : <Sparkles size={31} />}</span><div><div className="eyebrow">{hasClassifierPrediction ? 'MODEL ESTIMATE' : 'FREE HEURISTIC SIGNALS'}</div><h2>{finding.prediction || result.prediction}</h2><p>{finding.model?.label || result.model_id || 'Research model'}</p></div></div>
+          {hasClassifierPrediction
+            ? <>
+                <div className="score-row"><span>Probability of real-style language</span><strong>{formatPercent(probability)}</strong></div>
+                <div className="score-track"><span style={{ width: `${Math.min(100, Math.max(0, probability * 100))}%` }} /></div>
+                <div className="score-ends"><span>Potentially misleading style</span><span>Likely reliable style</span></div>
+                <div className="warning-line"><CircleHelp size={15} /> This is a statistical writing-pattern score, not a fact-check.</div>
+              </>
+            : <div className="warning-line"><CircleHelp size={15} /> No true/false prediction or probability was produced. These simple signals cannot verify a story.</div>}
         </div>
         <div className="panel evidence-panel">
-          <div className="panel-heading"><div><h2>Independent evidence</h2><p>Kept separate from the model prediction</p></div><span className={`evidence-status ${evidence.status === 'results' ? 'found' : ''}`}><Globe2 size={14} />{evidence.status === 'results' ? 'Results found' : 'Not connected'}</span></div>
-          {evidence.items?.length ? <div className="evidence-list">{evidence.items.map((item, index) => <a key={`${item.url}-${index}`} href={item.url} target="_blank" rel="noreferrer"><strong>{item.publisher || 'Fact-check'}</strong><span>{item.claim}</span><small>{item.rating}</small></a>)}</div> : <div className="evidence-empty"><p>{evidence.message || 'No evidence provider is configured. No claim verification was performed.'}</p><small>Configure GOOGLE_FACT_CHECK_API_KEY on the API server to query Google Fact Check Tools.</small></div>}
+          <div className="panel-heading"><div><h2>Independent evidence</h2><p>Not checked in free mode</p></div><span className={`evidence-status ${evidence.status === 'results' ? 'found' : ''}`}><Globe2 size={14} />{evidence.status === 'results' ? 'Results found' : 'Not run'}</span></div>
+          {evidence.items?.length ? <div className="evidence-list">{evidence.items.map((item, index) => <a key={`${item.url}-${index}`} href={item.url} target="_blank" rel="noreferrer"><strong>{item.publisher || 'Fact-check'}</strong><span>{item.claim}</span><small>{item.rating}</small></a>)}</div> : <div className="evidence-empty"><p>{evidence.message || 'No claim verification was performed.'}</p><small>Free mode does not contact external fact-check services. Check the original source independently.</small></div>}
           {source.domain && <div className="source-strip"><span>Article domain</span><strong>{source.domain}</strong><small>{source.reputation_status === 'recognized_reference_domain' ? 'Recognized reference domain · not an endorsement' : 'Source reputation not assessed'}</small></div>}
         </div>
       </section>
       <section className="result-grid lower-grid">
         <div className="panel">
-          <div className="panel-heading"><div><h2>Influential terms</h2><p>Contribution scores from the selected model</p></div></div>
-          {plotData.length ? <PlotFrame data={plotData} layout={{ height: Math.max(220, explanations.length * 31), margin: { l: 105, r: 18, t: 6, b: 32 }, xaxis: { title: 'Contribution', zeroline: true, zerolinecolor: '#657993', gridcolor: '#1e3148' }, yaxis: { gridcolor: '#1e3148' } }} /> : <EmptyState icon={Activity} title="No word explanation available" text="This model or text did not produce interpretable term contributions." />}
+          <div className="panel-heading"><div><h2>Influential terms</h2><p>{hasClassifierPrediction ? 'Contribution scores from the selected model' : 'Free heuristics do not calculate model attribution'}</p></div></div>
+          {plotData.length ? <PlotFrame data={plotData} layout={{ height: Math.max(220, explanations.length * 31), margin: { l: 105, r: 18, t: 6, b: 32 }, xaxis: { title: 'Contribution', zeroline: true, zerolinecolor: '#657993', gridcolor: '#1e3148' }, yaxis: { gridcolor: '#1e3148' } }} /> : <EmptyState icon={Activity} title="No word explanation available" text={hasClassifierPrediction ? 'This model or text did not produce interpretable term contributions.' : 'No trained classifier is used in free heuristic mode.'} />}
           {!!Object.keys(finding.word_scores || {}).length && <div className="word-highlight">{highlightWords(result.content || result.headline || '', finding.word_scores)}</div>}
         </div>
         <div className="panel">
@@ -523,10 +535,10 @@ function Results({ result, comparison, user, onSave, setPage }) {
           <SignalRow label="Clickbait phrases" value={signals.clickbait?.flagged ? 'Detected' : 'Not detected'} detail={signals.clickbait?.terms?.join(', ') || 'No lexicon matches'} />
           <SignalRow label="Likely topic" value={signals.topic?.label || 'Unclassified'} detail="Keyword-based research signal" />
           <SignalRow label="Similar history item" value={finding.duplicate?.similar ? 'Possible match' : 'No close match'} detail={`${formatPercent(finding.duplicate?.similarity)} overlap · ${finding.duplicate?.scope || 'history unavailable'}`} />
-          <div className="heuristic-note">{signals.notice || 'Signals are experimental heuristics and are separate from the trained model output.'}</div>
+          <div className="heuristic-note">{signals.notice || 'Signals are experimental heuristics and do not determine whether claims are true.'}</div>
         </div>
       </section>
-      <section className="panel limitation-panel"><ShieldCheck size={18} /><div><strong>Interpret carefully</strong><p>{finding.limitation || 'Model output is a research signal, not a factual verdict. Read the original article and consult independent sources.'}</p></div>{user && result.id && <button className={`button ${result.saved ? 'saved' : 'secondary'}`} onClick={() => onSave(result, !result.saved)}><Bookmark size={15} />{result.saved ? 'Saved' : 'Save analysis'}</button>}</section>
+      <section className="panel limitation-panel"><ShieldCheck size={18} /><div><strong>Interpret carefully</strong><p>{finding.limitation || 'Language indicators are not a factual verdict. Read the original article and consult independent sources.'}</p></div>{user && result.id && <button className={`button ${result.saved ? 'saved' : 'secondary'}`} onClick={() => onSave(result, !result.saved)}><Bookmark size={15} />{result.saved ? 'Saved' : 'Save analysis'}</button>}</section>
     </>
   )
 }
@@ -593,7 +605,7 @@ function History({ user, setLatest, setPage, setNotice }) {
     <>
       <PageHeading eyebrow="YOUR WORKSPACE" title="Analysis history" description="Search and revisit saved analyses from your account." action={<button className="button secondary" onClick={() => downloadCsv(items)}><ArrowDownToLine size={15} /> Export CSV</button>} />
       <div className="history-toolbar"><label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search headline or article text" /></label><label className="check-filter"><input type="checkbox" checked={savedOnly} onChange={(event) => setSavedOnly(event.target.checked)} /> Saved only</label></div>
-      <div className="panel history-panel">{busy ? <div className="loading-state"><LoaderCircle className="spin" /> Loading history…</div> : items.length ? items.map((item) => <div className="history-item" key={item.id}><span className={`status-mark ${item.probability_real < 0.5 ? 'risk' : 'safe'}`}><Activity size={14} /></span><button className="history-open" onClick={() => { setLatest(item); setPage('results') }}><strong>{item.headline || item.content.slice(0, 100)}</strong><small>{new Date(item.created_at).toLocaleString()} · {item.model_id}</small></button><span className="history-score">{formatPercent(item.probability_real)}</span><button className={`icon-button ${item.saved ? 'bookmark-active' : ''}`} aria-label={item.saved ? 'Saved' : 'Not saved'} onClick={async () => { try { await api(`/api/history/${item.id}/saved`, { method: 'PATCH', body: JSON.stringify({ saved: !item.saved }) }); await load() } catch (error) { setNotice(error.message) } }}><Bookmark size={16} /></button></div>) : <EmptyState icon={Search} title="No matching analyses" text="Try another search or analyze a new article." />}</div>
+      <div className="panel history-panel">{busy ? <div className="loading-state"><LoaderCircle className="spin" /> Loading history…</div> : items.length ? items.map((item) => { const hasClassifierPrediction = item.probability_real !== null && item.probability_real !== undefined; const flagged = hasClassifierPrediction && item.probability_real < 0.5; return <div className="history-item" key={item.id}><span className={`status-mark ${hasClassifierPrediction ? flagged ? 'risk' : 'safe' : 'neutral'}`}><Activity size={14} /></span><button className="history-open" onClick={() => { setLatest(item); setPage('results') }}><strong>{item.headline || item.content.slice(0, 100)}</strong><small>{new Date(item.created_at).toLocaleString()} · {hasClassifierPrediction ? item.model_id : 'Free heuristic signals'}</small></button><span className="history-score">{formatPercent(item.probability_real)}</span><button className={`icon-button ${item.saved ? 'bookmark-active' : ''}`} aria-label={item.saved ? 'Saved' : 'Not saved'} onClick={async () => { try { await api(`/api/history/${item.id}/saved`, { method: 'PATCH', body: JSON.stringify({ saved: !item.saved }) }); await load() } catch (error) { setNotice(error.message) } }}><Bookmark size={16} /></button></div> }) : <EmptyState icon={Search} title="No matching analyses" text="Try another search or analyze a new article." />}</div>
     </>
   )
 }

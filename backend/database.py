@@ -38,7 +38,7 @@ class Analysis(Base):
     language: Mapped[str] = mapped_column(String(8), default="en")
     model_id: Mapped[str] = mapped_column(String(100))
     prediction: Mapped[str] = mapped_column(String(32))
-    probability_real: Mapped[float] = mapped_column(Float)
+    probability_real: Mapped[float | None] = mapped_column(Float, nullable=True)
     findings: Mapped[str] = mapped_column(Text)
     saved: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -48,11 +48,53 @@ def create_tables():
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "sqlite":
         with engine.begin() as connection:
+            analysis_columns = {
+                row[1]: row for row in connection.execute(text("PRAGMA table_info(analyses)")).fetchall()
+            }
+            probability_column = analysis_columns.get("probability_real")
+            if probability_column and probability_column[3]:
+                # SQLite cannot drop NOT NULL directly, so rebuild the table and keep its rows.
+                connection.execute(text("""
+                    CREATE TABLE analyses_new (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        user_id INTEGER,
+                        headline TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        source_url TEXT NOT NULL,
+                        language VARCHAR(8) NOT NULL,
+                        model_id VARCHAR(100) NOT NULL,
+                        prediction VARCHAR(32) NOT NULL,
+                        probability_real FLOAT,
+                        findings TEXT NOT NULL,
+                        saved BOOLEAN NOT NULL,
+                        created_at DATETIME NOT NULL,
+                        FOREIGN KEY(user_id) REFERENCES users (id)
+                    )
+                """))
+                connection.execute(text("""
+                    INSERT INTO analyses_new (
+                        id, user_id, headline, content, source_url, language, model_id,
+                        prediction, probability_real, findings, saved, created_at
+                    )
+                    SELECT
+                        id, user_id, headline, content, source_url, language, model_id,
+                        prediction, probability_real, findings, saved, created_at
+                    FROM analyses
+                """))
+                connection.execute(text("DROP TABLE analyses"))
+                connection.execute(text("ALTER TABLE analyses_new RENAME TO analyses"))
+                connection.execute(text(
+                    "CREATE INDEX IF NOT EXISTS ix_analyses_user_id ON analyses (user_id)"
+                ))
+
             columns = {row[1] for row in connection.execute(text("PRAGMA table_info(users)")).fetchall()}
             if "google_subject" not in columns:
                 connection.execute(text("ALTER TABLE users ADD COLUMN google_subject VARCHAR(255)"))
             if "password_hash" in columns:
                 connection.execute(text("PRAGMA ignore_check_constraints = ON"))
+    elif engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE analyses ALTER COLUMN probability_real DROP NOT NULL"))
 
 
 def get_db():
