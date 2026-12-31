@@ -12,11 +12,12 @@ import streamlit as st                  # noqa: E402
 
 from src import config as C             # noqa: E402
 from src.evaluate import load_results   # noqa: E402
-from ui import hero, setup              # noqa: E402
+from ui import hero, setup, warn_if_sample_results  # noqa: E402
 
 setup("Model Comparison", "📊")
 hero("Model Comparison", "RQ1: classical TF-IDF models vs DistilBERT · RQ2: headline vs full text. "
      "All numbers are on the same held-out test set.")
+warn_if_sample_results()
 
 res = load_results()
 if res.empty:

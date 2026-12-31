@@ -10,10 +10,11 @@ import streamlit as st                  # noqa: E402
 
 from src import config as C             # noqa: E402
 from src.evaluate import load_results   # noqa: E402
-from ui import hero, setup              # noqa: E402
+from ui import hero, setup, warn_if_sample_results  # noqa: E402
 
 setup("Error Analysis", "🔎")
 hero("Error Analysis", "RQ3: which articles does each model get wrong, and why?")
+warn_if_sample_results()
 
 res = load_results()
 if res.empty:

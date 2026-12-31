@@ -1,6 +1,8 @@
 """Shared look and feel for all pages."""
 import streamlit as st
 
+from src import config as C
+
 CSS = """
 <style>
 .block-container {padding-top: 1.6rem; max-width: 1180px; padding-bottom: 3rem;}
@@ -49,3 +51,12 @@ def setup(title: str, icon: str = "📰"):
 
 def hero(title: str, subtitle: str):
     st.markdown(f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p></div>', unsafe_allow_html=True)
+
+
+def warn_if_sample_results():
+    if not C.TEST_CSV.exists():
+        st.warning(
+            "The checked-in benchmark and error-analysis outputs are from the dummy-data smoke test, "
+            "not real research results. Do not report these values as model performance.",
+            title="Smoke-test outputs",
+        )

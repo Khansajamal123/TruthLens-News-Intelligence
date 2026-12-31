@@ -175,6 +175,25 @@ must not be used as a real classifier or reported as research results.
 streamlit run app/Home.py
 ```
 
+#### Deploy on Streamlit Community Cloud
+
+1. Push this repository to GitHub.
+2. In [Streamlit Community Cloud](https://share.streamlit.io/), create an app from the repository and set the
+   entrypoint to `app/Home.py`.
+3. Select Python 3.12 (or another version supported by the app's dependencies) and deploy. The app-specific
+   `app/requirements.txt` keeps the deployment separate from the API and model-training dependencies in the
+   repository-root `requirements.txt`.
+
+The repository currently contains no trained model files or processed dataset, so the Detector will report
+that no models are available and dataset exploration will be limited. The checked-in benchmark outputs were
+generated from the 350-row dummy-data smoke test; they are not research results. The research pages display
+a warning while the processed test split is absent. To deploy a functioning detector with reportable results,
+first run the pipeline on the real datasets and include the required processed splits under `data/processed/`,
+metrics and predictions under `results/`, and model files under `models/`. These data and model directories
+are Git-ignored by default, so explicitly include the intended deployable artifacts (use Git LFS if needed).
+The lightweight Streamlit dependencies support TF-IDF models; deploying DistilBERT also requires adding
+`torch` and `transformers` to `app/requirements.txt`.
+
 | Page | What it shows |
 |---|---|
 | **Detector** | Paste a headline and/or article → *Likely Real / Likely Fake*, confidence gauge, the terms that pushed the decision, and the text highlighted word by word (blue = towards real, red = towards fake). "Compare all models" runs every trained model at once. "Load a random test article" pulls an unseen article from the test split. |

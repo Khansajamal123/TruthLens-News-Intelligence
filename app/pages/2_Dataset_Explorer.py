@@ -10,11 +10,12 @@ import plotly.express as px         # noqa: E402
 import streamlit as st              # noqa: E402
 
 from src import config as C         # noqa: E402
-from ui import hero, setup          # noqa: E402
+from ui import hero, setup, warn_if_sample_results  # noqa: E402
 
 setup("Dataset Explorer", "🗂️")
 hero("Dataset Explorer", "WELFake after cleaning: duplicates and empty rows removed, publisher tags stripped, "
      "stratified 70 / 15 / 15 split.")
+warn_if_sample_results()
 
 sf = C.RESULTS_DIR / "dataset_stats.json"
 if not sf.exists():
